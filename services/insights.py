@@ -43,8 +43,7 @@ def generate_insights(sales_df, products_df):
     name_map = (
         products_df.set_index("id")["name"].to_dict()
         if "id" in products_df.columns and "name" in products_df.columns
-        else {}
-    )
+        else None)
 
         
     #Best selling product
