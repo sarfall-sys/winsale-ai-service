@@ -41,16 +41,16 @@ Detects:
 - Dead stock (0 sales for last 10 days)
 
 ---
-##🛠️ Known Limitations
+## 🛠️ Known Limitations
 
-Works best with enough sales data (ideally 30+ entries).
+- Works best with enough sales data (ideally 30+ entries).
 
-Forecast is simple linear regression (not statistical ARIMA).
+- Forecast is simple linear regression (not statistical ARIMA).
 
-Anomalies detection thresholds may need tuning for small dataset
+- Anomalies detection thresholds may need tuning for small dataset
 
 ---
-##🧭 Future Improvements
+## 🧭 Future Improvements
 
 - Replace LinearRegression
 - Use rolling averages for cleaner anomaly detection
