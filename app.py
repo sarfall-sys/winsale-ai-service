@@ -17,21 +17,19 @@ def home():
 
 @app.route("/forecast", methods=["POST"])
 def forecast():
-    try:
-        data = request.json
-        if not data:
-            return jsonify({"error": "No data provided"}), 400
-        logger.info(f"Forecast request received with data: {data}")
+    data = request.get_json()
+
+    sales = data.get("sales_data", [])
+
+    if not sales:
+        return {"error": "No sales data found in request."}, 400
+
+    sales_df = pd.DataFrame(sales)
+
+    forecast = get_forecast(sales_df)
+    return {"forecast": forecast}
         
-        sales_data = pd.DataFrame(data.get("sales", []))
-        
-        result = get_forecast(sales_data)
-        
-        logger.info(f"Forecast result: {result}")
-        return jsonify({"forecast": result})
-    except Exception as e:
-        logger.error(f"Error in forecast: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+
     
 @app.route("/insights", methods=["POST"])
 def insights():
@@ -39,8 +37,8 @@ def insights():
         data = request.json
         if not data:
             return jsonify({"error": "No data provided"}), 400
-        logger.info(f"Insights request received with data: {data}")
-        sales = data.get("sales", [])
+        
+        sales = data.get("sales_data", [])
         products = data.get("products", [])
         
         sales_data = pd.DataFrame(sales)
@@ -58,20 +56,20 @@ def insights():
 
 @app.route("/anomalies", methods=["POST"])
 def anomalies():
-    try:
-        data = request.json
-        if not data:
-            return jsonify({"error": "No data provided"}), 400
-        logger.info(f"Anomalies request received with data: {data}")
-        
-        sales = data.get("sales", [])
-        sales_data = pd.DataFrame(sales)
-        result = detect_anomalies(sales_data)
-        logger.info(f"Anomalies result: {result}")
-        return jsonify({"anomalies": result})
-    except Exception as e:
-        logger.error(f"Error in anomalies: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+    data = request.get_json()
+
+    sales = data.get("sales_data", [])
+
+    if not sales:
+        return {"error": "No sales data found in request."}, 400
+
+    sales_df = pd.DataFrame(sales)
+
+    result = detect_anomalies(sales_df)
+    logger.info(f"Anomalies result: {result}")
+
+    return jsonify({"anomalies": result})
+
 
 if __name__ == "__main__":
     app.run(debug=True)

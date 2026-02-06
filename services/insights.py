@@ -11,69 +11,85 @@ def generate_insights(sales_df, products_df):
     
     
     insights = []
-    
-    #Trends
-    
-    #Ensure sale_date is a string
-    sales_df["sale_date"] = sales_df["sale_date"].astype(str)
-    
-    #Parse
+
+    #Normalize 
     sales_df["sale_date"] = pd.to_datetime(sales_df["sale_date"], errors="coerce")
-    ##Drop invalid dates
-    sales_df = sales_df.dropna(subset=["sale_date"])
+    sales_df = sales_df.dropna(subset=["sale_date"]).sort_values("sale_date")
 
 
-    grouped = sales_df.groupby(sales_df['sale_date'].dt.normalize()).sum()['quantity']
-    
-    if len(grouped) < 2:
-        insights.append("Not enough data to determine trend")
-    
-    else:            
-        if grouped.iloc[-1] > grouped.iloc[-2]:
-            trend = "up"
-        elif grouped.iloc[-1] < grouped.iloc[-2]:
-            trend = "down"
-        else:
-            trend = "stable"
-            
-        insights.append(f"Overall sales trend is {trend}")
-        
-    # Low-sales insights and average sales analysis
+    #Trend ,last two days
+    grouped = sales_df.groupby(sales_df["sale_date"].dt.normalize())["quantity"].sum()
 
-    #Max and min 
-    
-    # Total quantity sold per product
-    total_per_product = sales_df.groupby('product_id').sum()['quantity']
-    
-    # Identify products whose total sales are below the promotion threshold
-    low_sales = total_per_product[total_per_product < 10]
-    
-    if not low_sales.empty:
-        # Try to map product IDs to human-readable names if available
-        promo_names = []
-        if 'product_id' in products_df.columns:
-            low_products_df = products_df[products_df['product_id'].isin(low_sales.index)]
-            if 'product_name' in products_df.columns:
-                promo_names = low_products_df['product_name'].astype(str).tolist()
+    if len(grouped) >= 2:
+            if grouped.iloc[-1] > grouped.iloc[-2]:
+                trend = "up"
+            elif grouped.iloc[-1] < grouped.iloc[-2]:
+                trend = "down"
             else:
-                promo_names = low_products_df['product_id'].astype(str).tolist()
-        else:
-            promo_names = low_sales.index.astype(str).tolist()
-        
-        if promo_names:
-            insights.append(
-                f"Consider promoting the following low-selling products: {', '.join(promo_names)}"
-            )
-                
-                
-        avr_q = total_per_product
-        average_quantity = avr_q.mean()
-    
-        if average_quantity < 10 and low_sales.empty:
-    
-            if average_quantity < 10:
+                trend = "stable"
+
+            insights.append(f"Overall sales trend is {trend}")
+    else:
+            insights.append("Not enough data to determine trend")
             
-                insights.append("Product sales might need promotion")
-         
+    # Total per product
+    total_sales = (
+    sales_df.groupby("product_id")["quantity"]
+    .sum()
+    .sort_values(ascending=False)
+    )
+
+    # Remap product IDs to names if possible
+    name_map = (
+        products_df.set_index("id")["name"].to_dict()
+        if "id" in products_df.columns and "name" in products_df.columns
+        else {}
+    )
+
+        
+    #Best selling product
+    if len(total_sales) > 0:
+        best_id = total_sales.idxmax()
+        best_name = name_map.get(best_id, f"Product {best_id}")
+        best_qty = int(total_sales.max())
+        
+        insights.append(f"Best-selling product: {best_name} ({best_qty} units).")
+
+    # Worst selling product
+
+    if len(total_sales) > 1:
+        worst_id = total_sales.idxmin()
+        worst_name = name_map.get(worst_id, f"Product {worst_id}")
+        worst_qty = int(total_sales.min())
+
+        insights.append(f"Worst-selling product: {worst_name} ({worst_qty} units).")
+        
+    #Low selling products 
+    low_selling = total_sales[total_sales < total_sales.mean()]
+    if len(low_selling) > 0:
+        low_ids = low_selling.index.tolist()
+        low_names = [name_map.get(pid, f"Product {pid}") if name_map is not None else f"Product {pid}" for pid in low_ids]
+        insights.append(f"Low-selling products: {', '.join(low_names)}.")
+        
     
+    #Seasonality (weekly pattern)
+    sales_df["day_of_week"] = sales_df["sale_date"].dt.day_name()
+    weekly = sales_df.groupby("day_of_week")["quantity"].mean()
+
+    ordered_days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    weekly = weekly.reindex(ordered_days)
+
+    if not weekly.dropna().empty:
+        insights.append(f"Peak sales day of the week: {weekly.idxmax()}.")
+    
+    #Average quantity insight
+    avg_qty = sales_df["quantity"].mean()
+    if avg_qty < 10:
+        insights.append(
+            "Overall product sales are low. Consider evaluating pricing or marketing."
+    )
+    elif avg_qty > 100:
+        insights.append(
+            "Overall product sales are high. Ensure inventory levels are sufficient."
+    )
     return insights
